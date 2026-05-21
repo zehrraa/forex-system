@@ -323,7 +323,7 @@
             setLoading(true);
 
             try {
-                const response = await fetch(`http://127.0.0.1:5000/api/forex?pair=${pair}&interval=${interval}`);
+                const response = await fetch(`http://3.79.16.80:5000/api/forex?pair=${pair}&interval=${interval}`);
                 const payload = await response.json();
 
                 if (!response.ok) {
