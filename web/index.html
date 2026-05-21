@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forex Panel</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #09111f;
+            --panel: #111827;
+            --panel-2: #162034;
+            --border: #263247;
+            --text: #eef4ff;
+            --muted: #9aa8bd;
+            --green: #35d39d;
+            --red: #ff647c;
+            --blue: #61a5ff;
+            --amber: #f4bd50;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background:
+                radial-gradient(circle at 15% 10%, rgba(97, 165, 255, 0.20), transparent 28rem),
+                linear-gradient(135deg, #08101d 0%, #101624 52%, #0a151f 100%);
+            color: var(--text);
+        }
+
+        .shell {
+            width: min(1180px, calc(100% - 32px));
+            margin: 0 auto;
+            padding: 28px 0;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            margin-bottom: 20px;
+        }
+
+        .brand h1 {
+            margin: 0;
+            font-size: clamp(28px, 4vw, 46px);
+            font-weight: 800;
+        }
+
+        .brand p {
+            margin: 8px 0 0;
+            color: var(--muted);
+            font-size: 15px;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--muted);
+            font-size: 14px;
+            white-space: nowrap;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 999px;
+            background: var(--amber);
+            box-shadow: 0 0 18px currentColor;
+        }
+
+        .dot.live {
+            background: var(--green);
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 18px;
+        }
+
+        .panel {
+            background: rgba(17, 24, 39, 0.84);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-shadow: 0 18px 60px rgba(0, 0, 0, 0.26);
+        }
+
+        .controls {
+            padding: 18px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--muted);
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        select,
+        button {
+            width: 100%;
+            min-height: 44px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--panel-2);
+            color: var(--text);
+            font: inherit;
+        }
+
+        select {
+            padding: 0 12px;
+            margin-bottom: 16px;
+        }
+
+        button {
+            cursor: pointer;
+            background: linear-gradient(135deg, #2777ff, #20bf8f);
+            border: 0;
+            font-weight: 800;
+        }
+
+        .stats {
+            display: grid;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .stat {
+            padding: 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: rgba(22, 32, 52, 0.76);
+        }
+
+        .stat span {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+
+        .stat strong {
+            font-size: 22px;
+        }
+
+        .positive {
+            color: var(--green);
+        }
+
+        .negative {
+            color: var(--red);
+        }
+
+        .chart-panel {
+            min-width: 0;
+            padding: 18px;
+        }
+
+        .chart-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 14px;
+        }
+
+        .chart-head h2 {
+            margin: 0;
+            font-size: 22px;
+        }
+
+        .chart-head p {
+            margin: 6px 0 0;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .price {
+            text-align: right;
+        }
+
+        .price strong {
+            display: block;
+            font-size: 30px;
+        }
+
+        .chart-wrap {
+            position: relative;
+            height: min(58vh, 520px);
+            min-height: 340px;
+        }
+
+        .message {
+            min-height: 22px;
+            margin-top: 12px;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        @media (max-width: 820px) {
+            .topbar,
+            .chart-head {
+                align-items: stretch;
+                flex-direction: column;
+            }
+
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            .price {
+                text-align: left;
+            }
+
+            .chart-wrap {
+                height: 380px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="shell">
+        <header class="topbar">
+            <div class="brand">
+            </div>
+            <div class="status" aria-live="polite">
+              <span id="statusDot" class="dot"></span>
+              <span id="statusText">Bağlantı hazırlanıyor</span>
+            </div>
+        </header>
+
+        <section class="layout">
+            <aside class="panel controls">
+                <label for="pairSelect">Parite</label>
+                <select id="pairSelect">
+                    <option value="EURUSD">EUR/USD</option>
+                    <option value="GBPUSD">GBP/USD</option>
+                    <option value="USDJPY">USD/JPY</option>
+                    <option value="USDTRY">USD/TRY</option>
+                    <option value="EURTRY">EUR/TRY</option>
+                    <option value="GBPTRY">GBP/TRY</option>
+                </select>
+
+                <label for="intervalSelect">Zaman aralığı</label>
+                <select id="intervalSelect">
+                    <option value="5m">5 dakika</option>
+                    <option value="15m">15 dakika</option>
+                    <option value="30m">30 dakika</option>
+                    <option value="1h">1 saat</option>
+                </select>
+
+                <button id="refreshButton" type="button">Yenile</button>
+
+                <div class="stats">
+                    <div class="stat">
+                        <span>Güncel fiyat</span>
+                        <strong id="lastPrice">-</strong>
+                    </div>
+                    <div class="stat">
+                        <span>Değişim</span>
+                        <strong id="changeValue">-</strong>
+                    </div>
+                    <div class="stat">
+                        <span>Son güncelleme</span>
+                        <strong id="updatedAt">-</strong>
+                    </div>
+                </div>
+            </aside>
+
+            <section class="panel chart-panel">
+                <div class="chart-head">
+                    <div>
+                        <h2 id="chartTitle">EUR/USD</h2>
+                        <p id="chartSubtitle">Son fiyatlar yükleniyor.</p>
+                    </div>
+                    <div class="price">
+                        <strong id="heroPrice">-</strong>
+                        <span id="heroChange">-</span>
+                    </div>
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="chart"></canvas>
+                </div>
+                <div id="message" class="message"></div>
+            </section>
+        </section>
+    </main>
+
+    <script>
+        let chartInstance = null;
+        const formatter = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 5 });
+
+        const els = {
+            pair: document.getElementById("pairSelect"),
+            interval: document.getElementById("intervalSelect"),
+            refresh: document.getElementById("refreshButton"),
+            statusDot: document.getElementById("statusDot"),
+            statusText: document.getElementById("statusText"),
+            title: document.getElementById("chartTitle"),
+            subtitle: document.getElementById("chartSubtitle"),
+            lastPrice: document.getElementById("lastPrice"),
+            changeValue: document.getElementById("changeValue"),
+            updatedAt: document.getElementById("updatedAt"),
+            heroPrice: document.getElementById("heroPrice"),
+            heroChange: document.getElementById("heroChange"),
+            message: document.getElementById("message"),
+        };
+
+        async function loadData() {
+            const pair = els.pair.value;
+            const interval = els.interval.value;
+            setLoading(true);
+
+            try {
+                const response = await fetch(`http://127.0.0.1:5000/api/forex?pair=${pair}&interval=${interval}`);
+                const payload = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(payload.error || "Veri alınamadı.");
+                }
+
+               render(payload);
+                setStatus("Canlı veri alındı", true);
+                els.message.textContent = "";
+            } catch (error) {
+                setStatus("Bağlantı hatası", false);
+                els.message.textContent = error.message;
+                console.error("API HATASI:", error);
+            } finally {
+                setLoading(false);
+            }
+        } 
+
+        function render(payload) {
+            const points = payload.data.filter((item) => item.close !== null);
+            const labels = points.map((item) => formatTime(item.time));
+            const prices = points.map((item) => item.close);
+            const first = prices[0];
+            const last = prices[prices.length - 1];
+            const change = first ? last - first : 0;
+            const changePercent = first ? (change / first) * 100 : 0;
+            const trendClass = change >= 0 ? "positive" : "negative";
+
+            els.title.textContent = payload.label;
+            els.subtitle.textContent = `${payload.symbol} - son ${points.length} mum`;
+            els.lastPrice.textContent = formatter.format(last);
+            els.heroPrice.textContent = formatter.format(last);
+            els.changeValue.textContent = `${change >= 0 ? "+" : ""}${formatter.format(change)} (${changePercent.toFixed(2)}%)`;
+            els.heroChange.textContent = els.changeValue.textContent;
+            els.changeValue.className = trendClass;
+            els.heroChange.className = trendClass;
+            els.updatedAt.textContent = formatTime(payload.updatedAt);
+
+            drawChart(labels, prices, payload.label, change >= 0);
+        }
+
+        function drawChart(labels, prices, label, isPositive) {
+            const ctx = document.getElementById("chart").getContext("2d");
+            const gradient = ctx.createLinearGradient(0, 0, 0, 420);
+            const color = isPositive ? "53, 211, 157" : "255, 100, 124";
+
+            gradient.addColorStop(0, `rgba(${color}, 0.28)`);
+            gradient.addColorStop(1, `rgba(${color}, 0)`);
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: "line",
+                data: {
+                    labels,
+                    datasets: [{
+                        label,
+                        data: prices,
+                        borderColor: `rgb(${color})`,
+                        backgroundColor: gradient,
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        pointHoverRadius: 5,
+                        fill: true,
+                        tension: 0.34,
+                    }],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: "index",
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: "#111827",
+                            borderColor: "#263247",
+                            borderWidth: 1,
+                            displayColors: false,
+                        },
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: "rgba(154, 168, 189, 0.10)" },
+                            ticks: { color: "#9aa8bd", maxTicksLimit: 8 },
+                        },
+                        y: {
+                            grid: { color: "rgba(154, 168, 189, 0.12)" },
+                            ticks: {
+                                color: "#9aa8bd",
+                                callback: (value) => formatter.format(value),
+                            },
+                        },
+                    },
+                },
+            });
+        }
+
+        function formatTime(value) {
+            if (!value) return "-";
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return String(value);
+            return date.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+        }
+
+        function setStatus(text, live) {
+            els.statusText.textContent = text;
+            els.statusDot.classList.toggle("live", live);
+        }
+
+        function setLoading(loading) {
+            els.refresh.disabled = loading;
+            els.refresh.textContent = loading ? "Yükleniyor" : "Yenile";
+        }
+
+        els.pair.addEventListener("change", loadData);
+        els.interval.addEventListener("change", loadData);
+        els.refresh.addEventListener("click", loadData);
+
+        loadData();
+        window.setInterval(loadData, 60000);
+    </script>
+</body>
+</html>
